@@ -7,7 +7,10 @@ from pathlib import Path
 from PIL import Image
 import numpy as np
 
-p = Path('./data/raw/224')
+imageSize = 224
+imagesizeStr = str(imageSize)
+
+p = Path('./data/raw/' + imagesizeStr)
 gen = p.rglob('*.jpg')
 result_list = sorted(gen)
 
@@ -58,7 +61,7 @@ def train_model(days, epochs, batch_size):
     print(keras.backend.backend())
 
     model = keras.Sequential([
-        keras.Input(shape=(224, 224, 3)),
+        keras.Input(shape=(imageSize, imageSize, 3)),
 
         keras.layers.RandomFlip("horizontal_and_vertical"),
         keras.layers.RandomRotation(0.5, fill_mode="reflect"),
@@ -66,6 +69,8 @@ def train_model(days, epochs, batch_size):
         keras.layers.RandomZoom(0.1, fill_mode="reflect"),
 
         keras.layers.Rescaling(1./255),
+        keras.layers.Conv2D(filters=32, kernel_size=7, strides=2, padding="same", activation="relu"),
+        keras.layers.MaxPooling2D(pool_size=2),
         keras.layers.Conv2D(filters=32, kernel_size=3, padding="same", activation="relu"),
         keras.layers.MaxPooling2D(pool_size=2),
         keras.layers.Conv2D(filters=64, kernel_size=3, padding="same", activation="relu"),
@@ -74,14 +79,12 @@ def train_model(days, epochs, batch_size):
         keras.layers.MaxPooling2D(pool_size=2),
         keras.layers.Conv2D(filters=256, kernel_size=3, padding="same", activation="relu"),
         keras.layers.MaxPooling2D(pool_size=2),
-        keras.layers.Conv2D(filters=256, kernel_size=3, padding="same", activation="relu"),
-        keras.layers.MaxPooling2D(pool_size=2),
-        keras.layers.Flatten(),
-        keras.layers.Dropout(0.5),
+        keras.layers.GlobalAveragePooling2D(),
+        keras.layers.Dropout(0.2),
         keras.layers.Dense(32, activation="relu"),
-        keras.layers.BatchNormalization(),
+        keras.layers.LayerNormalization(),
         keras.layers.Dense(32, activation="relu"),
-        keras.layers.BatchNormalization(),
+        keras.layers.LayerNormalization(),
         keras.layers.Dense(1)
     ])
 
@@ -92,22 +95,41 @@ def train_model(days, epochs, batch_size):
 
     model.summary()
 
+    early_stop = keras.callbacks.EarlyStopping(
+        monitor="val_loss",
+        patience=200,
+        min_delta=0.001,
+        restore_best_weights=True)
+
+    csv_log = keras.callbacks.CSVLogger("training_log_min_delta_0_patience_300.csv")
+
+    checkpoint = keras.callbacks.ModelCheckpoint(
+        "banana_best_" + imagesizeStr + ".keras",
+        monitor="val_loss",
+        save_best_only=True,
+        verbose=1)
+
     model.fit(x_train,
-            y_train,
-            epochs=epochs,
+            y_train,     
+            epochs=epochs,       
             batch_size=batch_size,
             validation_data=(x_val, y_val),
-            verbose=1)
+            verbose=1,            
+            callbacks=[csv_log, early_stop, checkpoint]
+            )
 
     print(model.evaluate(x_test, y_test, verbose=1))
 
-    model.save("banana_model.keras")
+    model.save("banana_model_" + imagesizeStr  + ".keras")
 
 image_labels = [get_image_label(file.name) for file in result_list]
 image_arrays = [get_image_array(file) for file in result_list]
+
+for file in result_list:
+    print(file.name)
 
 train_images, train_labels = [], []
 val_images, val_labels = [], []
 test_images, test_labels = [], []
 
-train_model(18, 5000, 32)
+#train_model(25, 50000, 64)
