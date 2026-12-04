@@ -12,7 +12,7 @@ imagesizeStr = str(imageSize)
 
 p = Path('./data/raw/' + imagesizeStr)
 gen = p.rglob('*.jpg')
-result_list = sorted(gen)
+result_list = sorted(gen, key=lambda f: (f.name.split('_')[1], f.name.split('_')[0], f.name))
 
 def get_image_label(file_name):
     part = file_name.split('_')[1]
@@ -132,4 +132,4 @@ train_images, train_labels = [], []
 val_images, val_labels = [], []
 test_images, test_labels = [], []
 
-#train_model(25, 50000, 64)
+train_model(25, 50000, 64)
